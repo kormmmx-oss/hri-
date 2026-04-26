@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>전북 극한호우 예측 지수(Heavy Rainfall Index) 시뮬레이터 v6</title>
+<style>
+    /* ─────────────────────────────────────────────────────────────
+       v4 Original Style & Optimized for PC Analysis (Title & Margin Edit)
+       ───────────────────────────────────────────────────────────── */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+        --bg: #070c18; --bg2: #0c1220; --card: #10182a; --border: #1a2840;
+        --text: #dde8f4; --text2: #6b839e; --text3: #8faacc;
+        --cyan: #00c8f0; --green: #00d470; --yellow: #f5c400; --orange: #f07800; --red: #e81040;
+    }
+    body { 
+        background: var(--bg); color: var(--text); font-family: 'Pretendard', sans-serif; 
+        display: flex; flex-direction: column; align-items: center; 
+        height: 100vh; padding: 15px 20px 50px 20px; /* 요청사항: 하단 여백 50px 적용 */
+        overflow: hidden;
+    }
+    
+    /* 제목 크기 대폭 강화 (1.6rem -> 2.0rem) */
+    .main-title { font-size: 2.0rem; font-weight: 950; margin-bottom: 20px; letter-spacing: -1px; color: var(--text); text-align: center; text-shadow: 0 0 20px rgba(0,200,240,0.2); }
+
+    /* 좌우 1:1 레이아웃 및 공간 최적화 */
+    .container { width: 100%; max-width: 1050px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; flex: 1; min-height: 0; padding-bottom: 5px; }
+    @media (max-width: 900px) { .container { grid-template-columns: 1fr; overflow-y: auto; } body { overflow: auto; height: auto; } }
+
+    .card { 
+        background: var(--card); border: 1px solid var(--border); border-radius: 20px; 
+        padding: 15px 25px; box-shadow: 0 15px 45px rgba(0,0,0,0.5); 
+        display: flex; flex-direction: column; min-height: 0; justify-content: space-between;
+    }
+    
+    .section-title { font-size: 0.72rem; color: var(--cyan); font-weight: 800; text-transform: uppercase; margin: 4px 0 6px 0; letter-spacing: 1px; display: flex; align-items: center; opacity: 0.8; }
+    .section-title::after { content: ""; flex: 1; height: 1px; background: var(--border); margin-left: 8px; opacity: 0.3; }
+
+    /* 좌측 입력 그룹 및 수치 색상 동적 연동 */
+    .input-group { margin-bottom: 8px; }
+    .label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
+    .label-row label { font-size: 0.85rem; font-weight: 600; color: var(--text); }
+    .val-display { font-size: 1.15rem; font-weight: 900; color: var(--cyan); transition: color 0.3s; }
+    .range-guide { display: flex; justify-content: space-between; font-size: 0.65rem; color: var(--text2); margin-top: 2px; font-weight: 500; }
+
+    input[type=range] { width: 100%; height: 5px; background: var(--border); border-radius: 10px; appearance: none; outline: none; cursor: pointer; }
+    input[type=range]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; background: #fff; border: 2px solid var(--cyan); border-radius: 50%; box-shadow: 0 0 8px rgba(0,200,240,0.4); }
+
+    /* 우측 결과 패널 (원 크기 확대 유지) */
+    .result-panel { display: flex; flex-direction: column; align-items: center; text-align: center; justify-content: space-between; height: 100%; }
+    .gauge-box { position: relative; width: 210px; height: 210px; margin: 0; }
+    .gauge-svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+    .gauge-bg { fill: none; stroke: var(--border); stroke-width: 14; }
+    .gauge-fill { fill: none; stroke: var(--cyan); stroke-width: 14; stroke-linecap: round; transition: stroke-dashoffset 0.8s ease; }
+    .gauge-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+    #hriNum { font-size: 4.0rem; font-weight: 900; line-height: 1; letter-spacing: -2px; }
+
+    #alertPill { padding: 5px 25px; border-radius: 100px; font-size: 0.9rem; font-weight: 800; color: #fff; margin: 5px 0; }
+    
+    /* 📉 기여도 차트 */
+    .cont-chart { width: 100%; margin: 5px 0; flex-grow: 1; display: flex; flex-direction: column; justify-content: center; }
+    .cont-row { display: flex; align-items: center; margin-bottom: 6px; font-size: 0.7rem; }
+    .cont-label { width: 65px; text-align: left; color: var(--text3); font-weight: 600; }
+    .cont-bar-bg { flex: 1; height: 7px; background: var(--border); border-radius: 3px; margin: 0 10px; overflow: hidden; }
+    .cont-bar-fill { height: 100%; background: var(--cyan); width: 0%; transition: width 0.6s ease-out; }
+    .cont-val { width: 35px; text-align: right; color: var(--cyan); font-weight: 800; }
+
+    /* ⚠️ 단계별 판단 기준표 (왼쪽 정렬) */
+    .criteria-table { width: 100%; border-collapse: collapse; font-size: 0.68rem; color: var(--text3); border-top: 1px solid var(--border); margin-top: auto; }
+    .criteria-table thead td { font-weight: 800; color: var(--text2); text-align: center; border-bottom: 2px solid var(--border); padding: 6px; }
+    .criteria-table td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; line-height: 1.4; }
+    .criteria-table td:nth-child(2) { text-align: center; } 
+    .active-row { background: rgba(0, 200, 240, 0.12); color: var(--text) !important; font-weight: 800; border-left: 5px solid var(--cyan); }
+
+    select { width: 100%; padding: 8px; border-radius: 10px; background: var(--bg); color: var(--text); border: 1px solid var(--border); font-size: 0.85rem; cursor: pointer; margin-bottom: 5px; }
+</style>
+</head>
+<body>
+
+<h1 class="main-title">전북 극한호우 예측 지수(Heavy Rainfall Index) 시뮬레이터 v6</h1>
+
+<div class="container">
+    <div class="card">
+        <div class="section-title">분석 환경 및 보정</div>
+        <select id="locSelect" onchange="update()">
+            <option value="1.05">군산·부안·김제 (연안 x1.05)</option>
+            <option value="1.00" selected>전주·익산·완주 (내륙 x1.00)</option>
+            <option value="0.90">남원·장수·산악 (산악 x0.90)</option>
+        </select>
+        <select id="timeSelect" onchange="update()">
+            <option value="1.2">야간 (18~06시) [x1.2]</option>
+            <option value="1.0" selected>주간 (06~18시) [x1.0]</option>
+        </select>
+
+        <div class="section-title">열역학적 에너지</div>
+        <div class="input-group">
+            <div class="label-row"><label>925hPa 상당온위(θe) <small>(15%)</small></label><span id="v1" class="val-display">340</span></div>
+            <input type="range" id="f1" min="300" max="385" step="0.1" value="340" oninput="update()">
+            <div class="range-guide"><span>보통 < 340K</span><span>주의 355K</span><span>위험 370K</span></div>
+        </div>
+        <div class="input-group">
+            <div class="label-row"><label>K-Index <small>(15%)</small></label><span id="v2" class="val-display">30</span></div>
+            <input type="range" id="f2" min="10" max="50" step="1" value="30" oninput="update()">
+            <div class="range-guide"><span>안정 < 25</span><span>불안정 35</span><span>매우위험 42+</span></div>
+        </div>
+
+        <div class="section-title">수증기 공급 및 안정도</div>
+        <div class="input-group">
+            <div class="label-row"><label>가강수량(TPW) <small>(10%)</small></label><span id="v3" class="val-display">50</span></div>
+            <input type="range" id="f3" min="10" max="85" step="1" value="50" oninput="update()">
+            <div class="range-guide"><span>보통 < 50mm</span><span>주의 60mm</span><span>위험 70mm+</span></div>
+        </div>
+        <div class="input-group">
+            <div class="label-row"><label>해수면 온도(SST) <small>(30%)</small></label><span id="v4" class="val-display">25</span></div>
+            <input type="range" id="f4" min="15" max="33" step="0.1" value="25" oninput="update()">
+            <div class="range-guide"><span>보통 < 22℃</span><span>주의 26℃</span><span>위험 29℃+</span></div>
+        </div>
+
+        <div class="section-title">연직 불안정 및 역학</div>
+        <div class="input-group">
+            <div class="label-row"><label>850hPa 풍속(LLJ) <small>(10%)</small></label><span id="v5" class="val-display">10</span></div>
+            <input type="range" id="f5" min="0" max="32" step="0.1" value="10" oninput="update()">
+            <div class="range-guide"><span>약함 < 8m/s</span><span>보통 14m/s</span><span>강함 20m/s+</span></div>
+        </div>
+        <div class="input-group">
+            <div class="label-row"><label>200hPa 상층 발산 <small>(20%)</small></label><span id="v6" class="val-display">10</span></div>
+            <input type="range" id="f6" min="-10" max="30" step="0.1" value="10" oninput="update()">
+            <div class="range-guide"><span>보통 < 8</span><span>주의 14</span><span>위험 20+</span></div>
+        </div>
+    </div>
+
+    <div class="card result-panel">
+        <div class="section-title">실시간 위험도 분석 (HRI)</div>
+        <div class="gauge-box">
+            <svg class="gauge-svg" viewBox="0 0 220 220">
+                <circle class="gauge-bg" cx="110" cy="110" r="95"></circle>
+                <circle id="ringFill" class="gauge-fill" cx="110" cy="110" r="95" stroke-dasharray="597" stroke-dashoffset="597"></circle>
+            </svg>
+            <div class="gauge-text">
+                <div id="hriNum">0.0</div>
+                <div style="font-size:0.75rem; opacity:0.6; font-weight:800; letter-spacing:1px;">HRI INDEX</div>
+            </div>
+        </div>
+        <div id="alertPill" style="background:var(--border);">일반</div>
+        <div style="font-size:0.95rem; font-weight:700; margin-bottom:5px; color:var(--text);" id="intensityTxt">강수 강도 : < 20 mm/hr</div>
+
+        <div class="section-title" style="width:100%;">📉 인자별 기여도 상세 분석</div>
+        <div class="cont-chart" id="contChart"></div>
+
+        <div class="section-title" style="width:100%;">⚠️ 단계별 판단 기준</div>
+        <table class="criteria-table">
+            <thead>
+                <tr><td style="width:18%;">등급</td><td style="width:14%;">HRI지수</td><td style="width:16%;">강수량(mm)</td><td>강수 지침</td></tr>
+            </thead>
+            <tbody>
+                <tr id="lv4"><td>🔴 극한</td><td>85+</td><td>80~100+</td><td>시간당 100mm 이상 극한 호우 주의</td></tr>
+                <tr id="lv3"><td>🟠 매우강</td><td>65+</td><td>50~80</td><td>기록적 폭우 가능성</td></tr>
+                <tr id="lv2"><td>🟡 강한비</td><td>45+</td><td>30~50</td><td>호우주의보·경보ㅡ CBS 적극 검토</td></tr>
+                <tr id="lv1"><td>🟢 다소강</td><td>30+</td><td>20~30</td><td>취약지역 중심 집중 모니터링 강화</td></tr>
+                <tr id="lv0"><td>⚪ 일반</td><td>0+</td><td>< 20</td><td>유입 기류 변화 지속 감시</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // v6 최적화 임계값 정의
+    const CONFIG = [
+        { id: 'f1', name: 'θe', weight: 0.15, low: 330, high: 385, yellow: 355, red: 370 },
+        { id: 'f2', name: 'K-Idx', weight: 0.15, low: 15, high: 45, yellow: 35, red: 42 },
+        { id: 'f3', name: 'TPW', weight: 0.10, low: 5, high: 85, yellow: 60, red: 70 },
+        { id: 'f4', name: 'SST', weight: 0.30, low: 12, high: 33, yellow: 26, red: 29 },
+        { id: 'f5', name: 'LLJ', weight: 0.10, low: 0, high: 32, yellow: 14, red: 20 },
+        { id: 'f6', name: 'Div', weight: 0.20, low: 0, high: 26, yellow: 14, red: 20 }
+    ];
+
+    function update() {
+        let wSum = 0;
+        let contributions = [];
+
+        CONFIG.forEach((cfg, i) => {
+            const el = document.getElementById(cfg.id);
+            const valDisplay = document.getElementById('v' + (i + 1));
+            const val = parseFloat(el.value);
+            valDisplay.innerText = val;
+
+            // 값 색상 실시간 연동
+            let valColor = "var(--cyan)";
+            if (val >= cfg.red) valColor = "var(--red)";
+            else if (val >= cfg.yellow) valColor = "var(--yellow)";
+            valDisplay.style.color = valColor;
+
+            // 슬라이더 바 색상 실시간 반영
+            const pct = (val - el.min) / (el.max - el.min) * 100;
+            el.style.background = `linear-gradient(to right, ${valColor} ${pct}%, var(--border) ${pct}%)`;
+
+            let norm = ((val - cfg.low) / (cfg.high - cfg.low)) * 100;
+            norm = Math.max(0, Math.min(100, norm));
+            
+            let cont = norm * cfg.weight;
+            if (cfg.id === 'f4') {
+                const lv = document.getElementById('locSelect').value;
+                const sstMult = (lv === "1.05") ? 1.0 : (lv === "0.90" ? 0.3 : 0.7);
+                cont *= sstMult;
+            }
+            wSum += cont;
+            contributions.push({ name: cfg.name, value: cont });
+        });
+
+        const locC = parseFloat(document.getElementById('locSelect').value);
+        const timeC = parseFloat(document.getElementById('timeSelect').value);
+        const finalScore = Math.min(130, wSum * locC * timeC);
+
+        document.getElementById('hriNum').innerText = finalScore.toFixed(1);
+        
+        let st = { label: "일반", color: "#6b839e", intensity: "< 20", row: "lv0" };
+        if (finalScore >= 85) st = { label: "극한", color: "var(--red)", intensity: "80~100+", row: "lv4" };
+        else if (finalScore >= 65) st = { label: "매우강", color: "var(--orange)", intensity: "50~80", row: "lv3" };
+        else if (finalScore >= 45) st = { label: "강한비", color: "var(--yellow)", intensity: "30~50", row: "lv2" };
+        else if (finalScore >= 30) st = { label: "다소강", color: "var(--green)", intensity: "20~30", row: "lv1" };
+
+        const ring = document.getElementById('ringFill');
+        ring.style.strokeDashoffset = 597 - (finalScore / 100) * 597;
+        ring.style.stroke = st.color;
+        document.getElementById('hriNum').style.color = st.color;
+        document.getElementById('alertPill').innerText = st.label;
+        document.getElementById('alertPill').style.background = st.color;
+        document.getElementById('intensityTxt').innerText = `강수 강도 : ${st.intensity} mm/hr`;
+
+        document.querySelectorAll('.criteria-table tr').forEach(r => r.classList.remove('active-row'));
+        document.getElementById(st.row).classList.add('active-row');
+
+        let contHtml = "";
+        contributions.forEach(c => {
+            const barW = (c.value / 30) * 100;
+            contHtml += `<div class="cont-row"><div class="cont-label">${c.name}</div><div class="cont-bar-bg"><div class="cont-bar-fill" style="width:${barW}%; background:${st.color}"></div></div><div class="cont-val">${c.value.toFixed(1)}</div></div>`;
+        });
+        document.getElementById('contChart').innerHTML = contHtml;
+    }
+
+    update();
+</script>
+</body>
+</html>
